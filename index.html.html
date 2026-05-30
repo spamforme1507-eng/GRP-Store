@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GRP Store">
+<meta name="theme-color" content="#0f1923">
+<title>GRP Storekeeper</title>
+<style>
+  :root {
+    --bg: #0f1923;
+    --bg2: #162130;
+    --bg3: #1e2d3d;
+    --bg4: #243447;
+    --accent: #00c896;
+    --accent2: #0099ff;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e8f0f8;
+    --text2: #7a9ab8;
+    --text3: #4a6a88;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; overscroll-behavior: none; }
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  /* LAYOUT */
+  #app { display: flex; flex-direction: column; height: 100vh; max-width: 480px; margin: 0 auto; }
+  #header { padding: 16px 16px 12px; border-bottom: 0.5px solid var(--border); flex-shrink: 0; background: var(--bg); position: sticky; top: 0; z-index: 10; }
+  #header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  #header-title { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  #header-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  #date-chip { font-size: 11px; color: var(--text2); background: var(--bg3); padding: 5px 10px; border-radius: 20px; border: 0.5px solid var(--border2); }
+
+  /* METRICS */
+  #metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; padding: 12px 16px; flex-shrink: 0; }
+  .metric { background: var(--bg2); border-radius: var(--radius-sm); padding: 10px 6px; text-align: center; border: 0.5px solid var(--border); }
+  .metric-val { font-size: 20px; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .metric-label { font-size: 9px; color: var(--text2); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .mv-ok { color: var(--accent); }
+  .mv-warn { color: var(--warn); }
+  .mv-danger { color: var(--danger); }
+  .mv-info { color: var(--accent2); }
+
+  /* TABS */
+  #tabs { display: flex; gap: 0; border-bottom: 0.5px solid var(--border); flex-shrink: 0; overflow-x: auto; scrollbar-width: none; }
+  #tabs::-webkit-scrollbar { display: none; }
+  .tab-btn { flex: 1; min-width: 64px; padding: 10px 4px; font-size: 11px; font-weight: 500; color: var(--text3); background: none; border: none; cursor: pointer; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; white-space: nowrap; letter-spacing: 0.3px; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn i { display: block; font-size: 18px; margin-bottom: 2px; }
+
+  /* SCROLL AREA */
+  #content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .panel { display: none; padding: 12px 16px 80px; }
+  .panel.active { display: block; }
+
+  /* FAB */
+  #fab { position: fixed; bottom: 24px; right: 20px; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); border: none; color: #0f1923; font-size: 26px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 20px rgba(0,200,150,0.4); z-index: 100; font-weight: 700; transition: transform .15s; }
+  #fab:active { transform: scale(0.92); }
+
+  /* CARDS */
+  .card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+
+  /* STOCK ITEM */
+  .stock-item { padding: 12px 0; border-bottom: 0.5px solid var(--border); display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .stock-item:last-child { border-bottom: none; }
+  .stock-name { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.3; }
+  .stock-cat { font-size: 10px; color: var(--text3); margin-top: 2px; font-family: 'DM Mono', monospace; }
+  .stock-qty { text-align: right; flex-shrink: 0; }
+  .stock-num { font-size: 18px; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .stock-unit { font-size: 10px; color: var(--text3); }
+  .stock-min { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* BADGES */
+  .badge { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 20px; letter-spacing: 0.3px; }
+  .badge-ok { background: rgba(0,200,150,0.12); color: var(--accent); }
+  .badge-low { background: rgba(245,158,11,0.12); color: var(--warn); }
+  .badge-out { background: rgba(239,68,68,0.12); color: var(--danger); }
+  .badge-pending { background: rgba(0,153,255,0.12); color: var(--accent2); }
+  .badge-done { background: rgba(0,200,150,0.12); color: var(--accent); }
+
+  /* ALERTS */
+  .alert { border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 8px; border-left: 3px solid; }
+  .alert-danger { background: rgba(239,68,68,0.08); border-color: var(--danger); }
+  .alert-warn { background: rgba(245,158,11,0.08); border-color: var(--warn); }
+  .alert-title { font-size: 12px; font-weight: 600; }
+  .alert-sub { font-size: 11px; color: var(--text2); margin-top: 3px; }
+
+  /* FORMS */
+  .form-group { margin-bottom: 12px; }
+  .form-label { font-size: 11px; color: var(--text2); font-weight: 500; letter-spacing: 0.5px; margin-bottom: 6px; display: block; text-transform: uppercase; }
+  .form-input { width: 100%; background: var(--bg3); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 14px; color: var(--text); font-family: 'DM Sans', system-ui; outline: none; -webkit-appearance: none; }
+  .form-input:focus { border-color: var(--accent); }
+  select.form-input option { background: #1e2d3d; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { width: 100%; padding: 14px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: opacity .15s, transform .1s; letter-spacing: 0.2px; }
+  .btn:active { transform: scale(0.98); opacity: 0.9; }
+  .btn-primary { background: var(--accent); color: #0f1923; }
+  .btn-secondary { background: var(--bg3); color: var(--text); border: 0.5px solid var(--border2); margin-top: 8px; }
+  .btn-sm { width: auto; padding: 6px 14px; font-size: 12px; background: var(--bg3); color: var(--accent); border: 0.5px solid rgba(0,200,150,0.3); border-radius: 20px; cursor: pointer; }
+
+  /* WORK ORDER CARD */
+  .wo-card { background: var(--bg3); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 8px; border: 0.5px solid var(--border); }
+  .wo-id { font-size: 11px; color: var(--accent2); font-family: 'DM Mono', monospace; font-weight: 500; }
+  .wo-desc { font-size: 13px; font-weight: 500; margin: 3px 0; }
+  .wo-mat { font-size: 11px; color: var(--text2); }
+  .wo-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .req-row { background: var(--bg3); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 6px; border: 0.5px solid var(--border); }
+  .req-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .req-name { font-size: 12px; font-weight: 500; }
+  .req-nums { font-size: 11px; color: var(--text2); margin-top: 4px; }
+  .shortfall { color: var(--danger); font-weight: 600; }
+  .sufficient { color: var(--accent); }
+
+  /* LOG */
+  .log-item { padding: 10px 0; border-bottom: 0.5px solid var(--border); display: flex; gap: 10px; }
+  .log-item:last-child { border-bottom: none; }
+  .log-time { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; min-width: 42px; padding-top: 2px; }
+  .log-text { font-size: 12px; color: var(--text2); line-height: 1.4; }
+
+  /* MODAL */
+  #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200; display: none; align-items: flex-end; }
+  #modal-overlay.open { display: flex; }
+  #modal { background: var(--bg2); border-radius: 20px 20px 0 0; padding: 20px 16px 36px; width: 100%; max-height: 90vh; overflow-y: auto; border-top: 0.5px solid var(--border2); }
+  #modal-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+  #modal-close { float: right; background: var(--bg3); border: none; color: var(--text2); border-radius: 50%; width: 28px; height: 28px; font-size: 16px; cursor: pointer; }
+
+  /* FILTER BAR */
+  #cat-filter-wrap { overflow-x: auto; scrollbar-width: none; display: flex; gap: 6px; padding-bottom: 10px; margin-bottom: 4px; }
+  #cat-filter-wrap::-webkit-scrollbar { display: none; }
+  .cat-chip { flex-shrink: 0; padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 500; cursor: pointer; background: var(--bg3); color: var(--text2); border: 0.5px solid var(--border); transition: background .15s, color .15s; }
+  .cat-chip.active { background: var(--accent); color: #0f1923; border-color: var(--accent); }
+
+  /* TOAST */
+  #toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-80px); background: var(--accent); color: #0f1923; padding: 10px 20px; border-radius: 24px; font-size: 13px; font-weight: 600; z-index: 999; transition: transform .3s; pointer-events: none; white-space: nowrap; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* PROCURE */
+  .po-card { background: var(--bg3); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 8px; border: 0.5px solid var(--border); }
+  .po-id { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; }
+  .po-mat { font-size: 13px; font-weight: 500; margin: 3px 0; }
+  .po-detail { font-size: 11px; color: var(--text2); }
+  .po-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; gap: 8px; }
+
+  .section-label { font-size: 11px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; margin: 16px 0 8px; }
+  .empty-state { text-align: center; padding: 32px 0; color: var(--text3); font-size: 13px; }
+
+  .pin-dot { width:14px;height:14px;border-radius:50%;background:var(--border2);border:0.5px solid var(--border2);transition:background .15s; }
+  .pin-dot.filled { background:var(--accent); }
+  .pin-key { width:72px;height:72px;border-radius:50%;background:var(--bg3);border:0.5px solid var(--border2);color:var(--text);font-size:22px;font-weight:500;cursor:pointer;transition:background .1s,transform .1s; }
+  .pin-key:active { background:var(--bg4);transform:scale(0.93); }
+  .review-metric { background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:12px;text-align:center; }
+  .review-metric-val { font-size:22px;font-weight:600;font-family:'DM Mono',monospace; }
+  .review-metric-label { font-size:10px;color:var(--text2);margin-top:3px;text-transform:uppercase;letter-spacing:0.5px; }
+  .review-stock-row { display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:0.5px solid var(--border); }
+  .review-stock-row:last-child { border-bottom:none; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="header">
+    <div id="header-top">
+      <div>
+        <div id="header-title">GRP Storekeeper</div>
+        <div id="header-sub">Tank &amp; Fitting Manufacturing</div>
+      </div>
+      <div id="date-chip" id="date-el"></div>
+    </div>
+    <div id="metrics">
+      <div class="metric"><div class="metric-val mv-ok" id="m-total">—</div><div class="metric-label">Materials</div></div>
+      <div class="metric"><div class="metric-val mv-warn" id="m-low">—</div><div class="metric-label">Low stock</div></div>
+      <div class="metric"><div class="metric-val mv-danger" id="m-out">—</div><div class="metric-label">Out</div></div>
+      <div class="metric"><div class="metric-val mv-info" id="m-po">—</div><div class="metric-label">Orders</div></div>
+    </div>
+    <div id="tabs">
+      <button class="tab-btn active" onclick="switchTab('stock')"><i>📦</i>Stock</button>
+      <button class="tab-btn" onclick="switchTab('work')"><i>🔧</i>Work</button>
+      <button class="tab-btn" onclick="switchTab('procure')"><i>🚚</i>Order</button>
+      <button class="tab-btn" onclick="switchTab('materials')"><i>✏️</i>Materials</button>
+      <button class="tab-btn" onclick="switchTab('log')"><i>📋</i>Log</button>
+      <button class="tab-btn" onclick="openManagerPin()"><i>👔</i>Review</button>
+    </div>
+  </div>
+
+  <div id="content">
+
+    <!-- STOCK PANEL -->
+    <div id="panel-stock" class="panel active">
+      <div id="cat-filter-wrap">
+        <div class="cat-chip active" onclick="setFilter('')">All</div>
+        <div class="cat-chip" onclick="setFilter('Resin system')">Resin</div>
+        <div class="cat-chip" onclick="setFilter('Reinforcement')">Reinforcement</div>
+        <div class="cat-chip" onclick="setFilter('Surface finish')">Surface</div>
+        <div class="cat-chip" onclick="setFilter('Catalyst & accelerator')">Catalyst</div>
+        <div class="cat-chip" onclick="setFilter('Filler & additive')">Filler</div>
+        <div class="cat-chip" onclick="setFilter('Core material')">Core</div>
+        <div class="cat-chip" onclick="setFilter('Fitting hardware')">Fittings</div>
+        <div class="cat-chip" onclick="setFilter('Consumables')">Consumables</div>
+      </div>
+      <div id="alerts-wrap"></div>
+      <div class="card" id="stock-list"></div>
+    </div>
+
+    <!-- WORK PANEL -->
+    <div id="panel-work" class="panel">
+      <div class="section-label">Active work orders</div>
+      <div id="work-list"></div>
+      <div class="section-label">Material requirements</div>
+      <div id="req-list"></div>
+    </div>
+
+    <!-- PROCURE PANEL -->
+    <div id="panel-procure" class="panel">
+      <div id="procure-list"></div>
+    </div>
+
+    <!-- MATERIALS PANEL -->
+    <div id="panel-materials" class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="section-label" style="margin:0">All materials</div>
+        <button class="btn-sm" style="background:var(--accent);color:#0f1923;border:none;padding:8px 16px;border-radius:20px;font-weight:600" onclick="openAddMaterial()">+ Add new</button>
+      </div>
+      <div id="mat-edit-list"></div>
+    </div>
+
+    <!-- LOG PANEL -->
+    <div id="panel-log" class="panel">
+      <div class="card" id="log-list"></div>
+    </div>
+
+
+    <!-- MANAGER REVIEW PANEL -->
+    <div id="panel-review" class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div>
+          <div style="font-size:16px;font-weight:600">Manager review</div>
+          <div style="font-size:11px;color:var(--text2)" id="review-date"></div>
+        </div>
+        <button class="btn-sm" style="color:var(--danger);border-color:rgba(239,68,68,0.3)" onclick="lockReview()">Lock</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px" id="review-metrics"></div>
+      <div class="section-label">Needs your attention</div>
+      <div id="review-alerts"></div>
+      <div class="section-label" style="margin-top:16px">Today's activity</div>
+      <div class="card" style="padding:10px 14px" id="review-log"></div>
+      <div class="section-label" style="margin-top:16px">Full stock status</div>
+      <div class="card" style="padding:0;overflow:hidden" id="review-stock">
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead><tr>
+            <th style="text-align:left;padding:8px 10px;color:var(--text2);border-bottom:0.5px solid var(--border);font-weight:500">Material</th>
+            <th style="text-align:right;padding:8px 10px;color:var(--text2);border-bottom:0.5px solid var(--border);font-weight:500">Stock</th>
+            <th style="text-align:right;padding:8px 10px;color:var(--text2);border-bottom:0.5px solid var(--border);font-weight:500">Min</th>
+            <th style="text-align:center;padding:8px 10px;color:var(--text2);border-bottom:0.5px solid var(--border);font-weight:500">Status</th>
+          </tr></thead>
+          <tbody id="review-stock-tbody"></tbody>
+        </table>
+      </div>
+      <div class="section-label" style="margin-top:16px">Procurement orders</div>
+      <div id="review-procure"></div>
+      <div class="section-label" style="margin-top:16px">Work orders &amp; material status</div>
+      <div id="review-work"></div>
+    </div>
+
+  </div><!-- end content -->
+
+  <button id="fab" onclick="openFab()">+</button>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" onclick="closeModal(event)">
+  <div id="modal">
+    <div id="modal-title">Action <button id="modal-close" onclick="closeModalDirect()">✕</button></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+
+const DEFAULT_STOCK = [
+  {id:'RS01',name:'Isophthalic polyester resin',cat:'Resin system',qty:480,unit:'kg',min:200},
+  {id:'RS02',name:'Orthophthalic polyester resin',cat:'Resin system',qty:320,unit:'kg',min:200},
+  {id:'RS03',name:'Vinyl ester resin',cat:'Resin system',qty:80,unit:'kg',min:100},
+  {id:'RS04',name:'Epoxy resin',cat:'Resin system',qty:60,unit:'kg',min:50},
+  {id:'RF01',name:'CSM 300gsm',cat:'Reinforcement',qty:250,unit:'kg',min:150},
+  {id:'RF02',name:'CSM 450gsm',cat:'Reinforcement',qty:180,unit:'kg',min:150},
+  {id:'RF03',name:'Woven roving 600gsm',cat:'Reinforcement',qty:120,unit:'kg',min:100},
+  {id:'RF04',name:'Glass fibre chopped strands',cat:'Reinforcement',qty:60,unit:'kg',min:80},
+  {id:'SF01',name:'Gel coat — white',cat:'Surface finish',qty:95,unit:'kg',min:50},
+  {id:'SF02',name:'Gel coat — grey',cat:'Surface finish',qty:40,unit:'kg',min:30},
+  {id:'SF03',name:'Top coat resin',cat:'Surface finish',qty:55,unit:'kg',min:40},
+  {id:'CA01',name:'MEKP catalyst (Butanox M50)',cat:'Catalyst & accelerator',qty:28,unit:'kg',min:20},
+  {id:'CA02',name:'Cobalt accelerator 1%',cat:'Catalyst & accelerator',qty:8,unit:'kg',min:10},
+  {id:'CA03',name:'DMA accelerator',cat:'Catalyst & accelerator',qty:5,unit:'kg',min:8},
+  {id:'FA01',name:'Calcium carbonate filler',cat:'Filler & additive',qty:340,unit:'kg',min:200},
+  {id:'FA02',name:'Aerosil (fumed silica)',cat:'Filler & additive',qty:18,unit:'kg',min:15},
+  {id:'FA03',name:'Pigment paste — white',cat:'Filler & additive',qty:12,unit:'kg',min:10},
+  {id:'FA04',name:'UV stabiliser additive',cat:'Filler & additive',qty:6,unit:'kg',min:5},
+  {id:'CM01',name:'PVC foam core 10mm sheet',cat:'Core material',qty:0,unit:'sheets',min:20},
+  {id:'CM02',name:'Balsa wood core 15mm sheet',cat:'Core material',qty:8,unit:'sheets',min:10},
+  {id:'FH01',name:'GRP flanged elbow 50mm',cat:'Fitting hardware',qty:45,unit:'pcs',min:20},
+  {id:'FH02',name:'GRP reducing bush 100-50mm',cat:'Fitting hardware',qty:30,unit:'pcs',min:15},
+  {id:'FH03',name:'SS boss insert 1 inch',cat:'Fitting hardware',qty:60,unit:'pcs',min:30},
+  {id:'FH04',name:'HDPE manhole cover 450mm',cat:'Fitting hardware',qty:12,unit:'pcs',min:10},
+  {id:'CO01',name:'Acetone (mould cleaner)',cat:'Consumables',qty:38,unit:'litres',min:20},
+  {id:'CO02',name:'PVA mould release agent',cat:'Consumables',qty:15,unit:'litres',min:10},
+  {id:'CO03',name:'Styrene monomer',cat:'Consumables',qty:22,unit:'litres',min:15},
+  {id:'CO04',name:'Laminating brush 4 inch',cat:'Consumables',qty:80,unit:'pcs',min:50},
+  {id:'CO05',name:'Laminating roller 75mm',cat:'Consumables',qty:35,unit:'pcs',min:20},
+  {id:'CO06',name:'Release film / peel ply',cat:'Consumables',qty:120,unit:'metres',min:50},
+];
+
+const DEFAULT_WORK = [
+  {id:'WO-2024-01',desc:'5000L vertical GRP storage tank',mat:'RS01',qty:180,status:'In production'},
+  {id:'WO-2024-02',desc:'GRP pipe fittings — flanged elbows batch',mat:'RF01',qty:120,status:'In production'},
+  {id:'WO-2024-03',desc:'Chemical-resistant tank lining',mat:'RS03',qty:90,status:'Pending start'},
+];
+
+const DEFAULT_PO = [
+  {id:'PO-001',mat:'CM01',qty:30,supplier:'Aerofoam Composites',status:'Pending',date:'2024-06-10'},
+  {id:'PO-002',mat:'CA02',qty:20,supplier:'Reichhold Chemicals',status:'Pending',date:'2024-06-08'},
+];
+
+const DEFAULT_LOG = [
+  {time:ts()+'  init',text:'GRP storekeeper app installed and ready'},
+];
+
+function load(key,def){ try{ const v=localStorage.getItem(key); return v?JSON.parse(v):def; }catch(e){ return def; } }
+function save(key,val){ try{ localStorage.setItem(key,JSON.stringify(val)); }catch(e){} }
+
+let stock = load('grp_stock', DEFAULT_STOCK);
+let workOrders = load('grp_work', DEFAULT_WORK);
+let procureOrders = load('grp_po', DEFAULT_PO);
+let logs = load('grp_log', DEFAULT_LOG);
+let activeFilter = '';
+let currentTab = 'stock';
+
+function ts(){
+  const n=new Date();
+  return n.getHours().toString().padStart(2,'0')+':'+n.getMinutes().toString().padStart(2,'0');
+}
+function logIt(text){ logs.push({time:ts(),text}); save('grp_log',logs); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function statusBadge(m){
+  if(m.qty===0) return '<span class="badge badge-out">OUT</span>';
+  if(m.qty<m.min) return '<span class="badge badge-low">LOW</span>';
+  return '<span class="badge badge-ok">OK</span>';
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+function renderAll(){ renderMetrics(); renderStock(); renderWork(); renderProcure(); renderLog(); renderMaterials(); if(reviewUnlocked) renderReview(); }
+
+function renderMetrics(){
+  let low=0,out=0;
+  stock.forEach(m=>{ if(m.qty===0)out++; else if(m.qty<m.min)low++; });
+  document.getElementById('m-total').textContent=stock.length;
+  document.getElementById('m-low').textContent=low;
+  document.getElementById('m-out').textContent=out;
+  document.getElementById('m-po').textContent=procureOrders.filter(p=>p.status==='Pending').length;
+}
+
+function renderStock(){
+  const filtered = activeFilter ? stock.filter(m=>m.cat===activeFilter) : stock;
+  let alerts='';
+  stock.forEach(m=>{
+    if(m.qty===0) alerts+=`<div class="alert alert-danger"><div class="alert-title" style="color:var(--danger)">⚠ ${m.name} — out of stock</div><div class="alert-sub">Min required: ${m.min} ${m.unit}</div></div>`;
+    else if(m.qty<m.min) alerts+=`<div class="alert alert-warn"><div class="alert-title" style="color:var(--warn)">⚡ ${m.name} — running low</div><div class="alert-sub">Current: ${m.qty} ${m.unit} | Min: ${m.min} ${m.unit}</div></div>`;
+  });
+  document.getElementById('alerts-wrap').innerHTML=alerts;
+
+  let html='';
+  filtered.forEach(m=>{
+    const col = m.qty===0?'var(--danger)':m.qty<m.min?'var(--warn)':'var(--text)';
+    html+=`<div class="stock-item">
+      <div>
+        <div class="stock-name">${m.name}</div>
+        <div class="stock-cat">${m.id} · ${m.cat}</div>
+      </div>
+      <div class="stock-qty">
+        <div class="stock-num" style="color:${col}">${m.qty}</div>
+        <div class="stock-unit">${m.unit}</div>
+        <div class="stock-min">min ${m.min}</div>
+        <div style="margin-top:4px">${statusBadge(m)}</div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('stock-list').innerHTML = html || '<div class="empty-state">No materials in this category.</div>';
+}
+
+function renderWork(){
+  let wl='';
+  workOrders.forEach(w=>{
+    const m=stock.find(s=>s.id===w.mat);
+    const short=Math.max(0,w.qty-(m?m.qty:0));
+    wl+=`<div class="wo-card">
+      <div class="wo-id">${w.id}</div>
+      <div class="wo-desc">${w.desc}</div>
+      <div class="wo-mat">Needs ${w.qty} ${m?m.unit:''} of ${m?m.name:w.mat}</div>
+      <div class="wo-footer">
+        <span class="badge badge-pending">${w.status}</span>
+        ${short>0?`<button class="btn-sm" onclick="prefillProcure('${m.id}',${short})">Order ${short} ${m?m.unit:''} ↗</button>`:'<span style="color:var(--accent);font-size:11px">✓ Stock OK</span>'}
+      </div>
+    </div>`;
+  });
+  document.getElementById('work-list').innerHTML=wl||'<div class="empty-state">No work orders. Tap + to add.</div>';
+
+  let rl='';
+  workOrders.forEach(w=>{
+    const m=stock.find(s=>s.id===w.mat);
+    if(!m) return;
+    const short=Math.max(0,w.qty-m.qty);
+    rl+=`<div class="req-row">
+      <div class="req-top">
+        <div>
+          <div class="req-name">${m.name}</div>
+          <div style="font-size:10px;color:var(--text3);font-family:'DM Mono',monospace">${w.id}</div>
+        </div>
+        ${short>0?`<button class="btn-sm" onclick="prefillProcure('${m.id}',${short})">Order ↗</button>`:''}
+      </div>
+      <div class="req-nums">
+        Required: <strong>${w.qty} ${m.unit}</strong> &nbsp;|&nbsp; In stock: <strong>${m.qty} ${m.unit}</strong> &nbsp;|&nbsp;
+        ${short>0?`<span class="shortfall">Short by ${short} ${m.unit}</span>`:`<span class="sufficient">Sufficient ✓</span>`}
+      </div>
+    </div>`;
+  });
+  document.getElementById('req-list').innerHTML=rl||'<div class="empty-state">No requirements.</div>';
+}
+
+function renderProcure(){
+  let html='';
+  if(procureOrders.length===0){ document.getElementById('procure-list').innerHTML='<div class="empty-state">No procurement orders. Tap + to raise one.</div>'; return; }
+  procureOrders.forEach((p,i)=>{
+    const m=stock.find(s=>s.id===p.mat);
+    html+=`<div class="po-card">
+      <div class="po-id">${p.id}</div>
+      <div class="po-mat">${m?m.name:p.mat}</div>
+      <div class="po-detail">${p.qty} ${m?m.unit:''} · ${p.supplier}</div>
+      <div class="po-footer">
+        <div>
+          <div><span class="badge ${p.status==='Received'?'badge-done':'badge-pending'}">${p.status}</span></div>
+          <div style="font-size:10px;color:var(--text3);margin-top:4px">Expected: ${p.date}</div>
+        </div>
+        ${p.status==='Pending'?`<button class="btn-sm" onclick="markReceived(${i})">✓ Mark received</button>`:''}
+      </div>
+    </div>`;
+  });
+  document.getElementById('procure-list').innerHTML=html;
+}
+
+function renderLog(){
+  let html='';
+  [...logs].reverse().slice(0,50).forEach(l=>{
+    html+=`<div class="log-item"><div class="log-time">${l.time}</div><div class="log-text">${l.text}</div></div>`;
+  });
+  document.getElementById('log-list').innerHTML=html||'<div class="empty-state">No activity yet.</div>';
+}
+
+// ─── NAVIGATION ──────────────────────────────────────────────────────────────
+function switchTab(name){
+  currentTab=name;
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  const map={stock:0,work:1,procure:2,materials:3,log:4,review:5};
+  if(name==='review') renderReview();
+  if(map[name]!==undefined) document.querySelectorAll('.tab-btn')[map[name]].classList.add('active');
+  renderAll();
+}
+
+function setFilter(cat){
+  activeFilter=cat;
+  document.querySelectorAll('.cat-chip').forEach(c=>c.classList.remove('active'));
+  event.target.classList.add('active');
+  renderStock();
+}
+
+// ─── MODAL ───────────────────────────────────────────────────────────────────
+function openModal(title, html){ document.getElementById('modal-title').innerHTML=title+' <button id="modal-close" onclick="closeModalDirect()">✕</button>'; document.getElementById('modal-body').innerHTML=html; document.getElementById('modal-overlay').classList.add('open'); }
+function closeModal(e){ if(e.target===document.getElementById('modal-overlay')) closeModalDirect(); }
+function closeModalDirect(){ document.getElementById('modal-overlay').classList.remove('open'); }
+
+function matOptions(selected){
+  return stock.map(m=>`<option value="${m.id}" ${selected===m.id?'selected':''}>[${m.id}] ${m.name}</option>`).join('');
+}
+
+// ─── FAB ACTION ──────────────────────────────────────────────────────────────
+function openFab(){
+  const tab=currentTab;
+  if(tab==='stock') openIssueReceive();
+  else if(tab==='work') openAddWork();
+  else if(tab==='procure') openAddProcure();
+  else if(tab==='materials') openAddMaterial();
+  else openIssueReceive();
+}
+
+// ─── MATERIALS EDIT ──────────────────────────────────────────────────────────
+const CATS = ['Resin system','Reinforcement','Surface finish','Catalyst & accelerator','Filler & additive','Core material','Fitting hardware','Consumables'];
+
+function renderMaterials(){
+  // Group by category
+  const groups = {};
+  CATS.forEach(c=>groups[c]=[]);
+  stock.forEach(m=>{ if(groups[m.cat]) groups[m.cat].push(m); else groups['Consumables'].push(m); });
+  let html='';
+  CATS.forEach(cat=>{
+    if(!groups[cat].length) return;
+    html+=`<div class="section-label">${cat}</div>`;
+    groups[cat].forEach(m=>{
+      html+=`<div class="card" style="padding:12px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:500;line-height:1.3">${m.name}</div>
+            <div style="font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:2px">${m.id}</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:6px">
+              Stock: <strong style="color:var(--text)">${m.qty} ${m.unit}</strong> &nbsp;·&nbsp; Min: <strong style="color:var(--text)">${m.min} ${m.unit}</strong>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            <button class="btn-sm" style="color:var(--accent2);border-color:rgba(0,153,255,0.3)" onclick="openEditMaterial('${m.id}')">Edit</button>
+            <button class="btn-sm" style="color:var(--danger);border-color:rgba(239,68,68,0.3)" onclick="deleteMaterial('${m.id}')">Delete</button>
+          </div>
+        </div>
+      </div>`;
+    });
+  });
+  document.getElementById('mat-edit-list').innerHTML = html || '<div class="empty-state">No materials found.</div>';
+}
+
+function openAddMaterial(){
+  const catOpts = CATS.map(c=>`<option>${c}</option>`).join('');
+  openModal('Add new material', `
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Material code</label><input class="form-input" type="text" id="e-id" placeholder="e.g. RS05" style="text-transform:uppercase"></div>
+      <div class="form-group"><label class="form-label">Unit</label>
+        <select class="form-input" id="e-unit">
+          <option>kg</option><option>litres</option><option>pcs</option><option>sheets</option><option>metres</option><option>rolls</option><option>bags</option><option>drums</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">Material name</label><input class="form-input" type="text" id="e-name" placeholder="Full material name"></div>
+    <div class="form-group"><label class="form-label">Category</label><select class="form-input" id="e-cat">${catOpts}</select></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Opening stock</label><input class="form-input" type="number" id="e-qty" placeholder="0" min="0" inputmode="numeric" value="0"></div>
+      <div class="form-group"><label class="form-label">Minimum level</label><input class="form-input" type="number" id="e-min" placeholder="0" min="0" inputmode="numeric" value="0"></div>
+    </div>
+    <button class="btn btn-primary" onclick="doAddMaterial()">Add material</button>
+    <button class="btn btn-secondary" onclick="closeModalDirect()">Cancel</button>
+  `);
+}
+
+function doAddMaterial(){
+  const id = document.getElementById('e-id').value.trim().toUpperCase();
+  const name = document.getElementById('e-name').value.trim();
+  const cat = document.getElementById('e-cat').value;
+  const unit = document.getElementById('e-unit').value;
+  const qty = parseFloat(document.getElementById('e-qty').value)||0;
+  const min = parseFloat(document.getElementById('e-min').value)||0;
+  if(!id||!name){ alert('Material code and name are required.'); return; }
+  if(stock.find(m=>m.id===id)){ alert('Material code '+id+' already exists. Use a different code.'); return; }
+  stock.push({id,name,cat,qty,unit,min});
+  save('grp_stock',stock);
+  logIt(`Material added: [${id}] ${name} — opening stock ${qty} ${unit}`);
+  closeModalDirect();
+  toast('Material added ✓');
+  renderAll();
+}
+
+function openEditMaterial(id){
+  const m = stock.find(s=>s.id===id);
+  if(!m) return;
+  const catOpts = CATS.map(c=>`<option ${c===m.cat?'selected':''}>${c}</option>`).join('');
+  const unitOpts = ['kg','litres','pcs','sheets','metres','rolls','bags','drums'].map(u=>`<option ${u===m.unit?'selected':''}>${u}</option>`).join('');
+  openModal('Edit material', `
+    <div style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;margin-bottom:12px">${m.id}</div>
+    <div class="form-group"><label class="form-label">Material name</label><input class="form-input" type="text" id="e-name" value="${m.name}"></div>
+    <div class="form-group"><label class="form-label">Category</label><select class="form-input" id="e-cat">${catOpts}</select></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Current stock</label><input class="form-input" type="number" id="e-qty" value="${m.qty}" min="0" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Unit</label><select class="form-input" id="e-unit">${unitOpts}</select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Minimum level (alert trigger)</label><input class="form-input" type="number" id="e-min" value="${m.min}" min="0" inputmode="numeric"></div>
+    <button class="btn btn-primary" onclick="doEditMaterial('${id}')">Save changes</button>
+    <button class="btn btn-secondary" onclick="closeModalDirect()">Cancel</button>
+  `);
+}
+
+function doEditMaterial(id){
+  const m = stock.find(s=>s.id===id);
+  if(!m) return;
+  const name = document.getElementById('e-name').value.trim();
+  const cat = document.getElementById('e-cat').value;
+  const qty = parseFloat(document.getElementById('e-qty').value)||0;
+  const unit = document.getElementById('e-unit').value;
+  const min = parseFloat(document.getElementById('e-min').value)||0;
+  if(!name){ alert('Name cannot be empty.'); return; }
+  const changes = [];
+  if(m.name!==name) changes.push(`name → "${name}"`);
+  if(m.qty!==qty) changes.push(`stock ${m.qty}→${qty} ${unit}`);
+  if(m.min!==min) changes.push(`min ${m.min}→${min} ${unit}`);
+  if(m.cat!==cat) changes.push(`category → ${cat}`);
+  m.name=name; m.cat=cat; m.qty=qty; m.unit=unit; m.min=min;
+  save('grp_stock',stock);
+  if(changes.length) logIt(`Edited [${id}]: ${changes.join(', ')}`);
+  closeModalDirect();
+  toast('Material updated ✓');
+  renderAll();
+}
+
+function deleteMaterial(id){
+  const m = stock.find(s=>s.id===id);
+  if(!m) return;
+  if(!confirm(`Delete "${m.name}"?\n\nThis cannot be undone.`)) return;
+  stock = stock.filter(s=>s.id!==id);
+  save('grp_stock',stock);
+  logIt(`Material deleted: [${id}] ${m.name}`);
+  toast('Material deleted');
+  renderAll();
+}
+
+function openIssueReceive(){
+  openModal('Issue / Receive stock', `
+    <div class="form-group"><label class="form-label">Material</label><select class="form-input" id="f-mat">${matOptions('')}</select></div>
+    <div class="form-group"><label class="form-label">Action</label>
+      <select class="form-input" id="f-action">
+        <option value="receive">Receive from supplier (stock IN)</option>
+        <option value="issue">Issue to production (stock OUT)</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Quantity</label><input class="form-input" type="number" id="f-qty" placeholder="0" min="1" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Work order ref</label><input class="form-input" type="text" id="f-ref" placeholder="WO-2024-xx"></div>
+    </div>
+    <button class="btn btn-primary" onclick="doIssue()">Confirm</button>
+    <button class="btn btn-secondary" onclick="closeModalDirect()">Cancel</button>
+  `);
+}
+
+function doIssue(){
+  const mat=document.getElementById('f-mat').value;
+  const action=document.getElementById('f-action').value;
+  const qty=parseInt(document.getElementById('f-qty').value)||0;
+  const ref=document.getElementById('f-ref').value.trim();
+  if(!qty||qty<1){ alert('Enter a valid quantity.'); return; }
+  const m=stock.find(s=>s.id===mat);
+  if(!m) return;
+  if(action==='issue'&&qty>m.qty){ alert('Not enough stock!\nAvailable: '+m.qty+' '+m.unit); return; }
+  if(action==='receive') m.qty+=qty;
+  else m.qty-=qty;
+  save('grp_stock',stock);
+  logIt(`${action==='receive'?'RECEIVED':'ISSUED'}: ${qty} ${m.unit} of ${m.name}${ref?' · '+ref:''}`);
+  closeModalDirect();
+  toast(action==='receive'?'Stock received ✓':'Issued to production ✓');
+  renderAll();
+}
+
+function openAddWork(){
+  openModal('Add work order', `
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Work order ID</label><input class="form-input" type="text" id="w-id" placeholder="WO-2024-xx"></div>
+      <div class="form-group"><label class="form-label">Qty required</label><input class="form-input" type="number" id="w-qty" placeholder="0" min="1" inputmode="numeric"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Product / description</label><input class="form-input" type="text" id="w-desc" placeholder="e.g. 5000L GRP vertical tank"></div>
+    <div class="form-group"><label class="form-label">Primary material</label><select class="form-input" id="w-mat">${matOptions('')}</select></div>
+    <button class="btn btn-primary" onclick="doAddWork()">Add work order</button>
+    <button class="btn btn-secondary" onclick="closeModalDirect()">Cancel</button>
+  `);
+}
+
+function doAddWork(){
+  const id=document.getElementById('w-id').value.trim();
+  const desc=document.getElementById('w-desc').value.trim();
+  const mat=document.getElementById('w-mat').value;
+  const qty=parseInt(document.getElementById('w-qty').value)||0;
+  if(!id||!desc||!qty){ alert('Please fill all fields.'); return; }
+  workOrders.push({id,desc,mat,qty,status:'Pending start'});
+  save('grp_work',workOrders);
+  logIt(`Work order added: ${id} — ${desc}`);
+  closeModalDirect();
+  toast('Work order added ✓');
+  switchTab('work');
+}
+
+function openAddProcure(matId='', qty=''){
+  openModal('Raise procurement order', `
+    <div class="form-group"><label class="form-label">Material</label><select class="form-input" id="p-mat">${matOptions(matId)}</select></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Quantity</label><input class="form-input" type="number" id="p-qty" value="${qty}" placeholder="0" min="1" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Expected by</label><input class="form-input" type="date" id="p-date"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Supplier name</label><input class="form-input" type="text" id="p-sup" placeholder="Supplier / vendor"></div>
+    <div class="form-group"><label class="form-label">Notes</label><input class="form-input" type="text" id="p-notes" placeholder="Grade, spec, or any note"></div>
+    <button class="btn btn-primary" onclick="doRaisePO()">Raise order</button>
+    <button class="btn btn-secondary" onclick="closeModalDirect()">Cancel</button>
+  `);
+}
+
+function prefillProcure(matId,qty){ openAddProcure(matId,qty); }
+
+function doRaisePO(){
+  const mat=document.getElementById('p-mat').value;
+  const qty=parseInt(document.getElementById('p-qty').value)||0;
+  const sup=document.getElementById('p-sup').value.trim();
+  const date=document.getElementById('p-date').value;
+  const notes=document.getElementById('p-notes').value.trim();
+  if(!qty||!sup||!date){ alert('Fill quantity, supplier and expected date.'); return; }
+  const id='PO-'+String(procureOrders.length+1).padStart(3,'0');
+  procureOrders.push({id,mat,qty,supplier:sup,status:'Pending',date,notes});
+  save('grp_po',procureOrders);
+  const m=stock.find(s=>s.id===mat);
+  logIt(`PO raised: ${id} — ${m?m.name:mat} × ${qty} ${m?m.unit:''} from ${sup}`);
+  closeModalDirect();
+  toast('Procurement order raised ✓');
+  switchTab('procure');
+}
+
+function markReceived(i){
+  const p=procureOrders[i];
+  const m=stock.find(s=>s.id===p.mat);
+  if(m){ m.qty+=p.qty; save('grp_stock',stock); }
+  p.status='Received';
+  save('grp_po',procureOrders);
+  logIt(`PO ${p.id} received: ${p.qty} ${m?m.unit:''} of ${m?m.name:p.mat} from ${p.supplier} — stock updated`);
+  toast('Stock updated from delivery ✓');
+  renderAll();
+}
+
+
+// ─── PIN & MANAGER REVIEW ────────────────────────────────────────────────────
+const MANAGER_PIN = '1234'; // change this to your preferred PIN
+let pinBuffer = '';
+let reviewUnlocked = false;
+
+function openManagerPin(){
+  if(reviewUnlocked){ switchTab('review'); return; }
+  pinBuffer='';
+  updatePinDots();
+  document.getElementById('pin-overlay').style.display='flex';
+  document.getElementById('pin-error').style.display='none';
+}
+
+function pinKey(k){
+  if(k==='cancel'){ document.getElementById('pin-overlay').style.display='none'; return; }
+  if(k==='back'){ pinBuffer=pinBuffer.slice(0,-1); updatePinDots(); return; }
+  if(pinBuffer.length>=4) return;
+  pinBuffer+=k;
+  updatePinDots();
+  if(pinBuffer.length===4){
+    setTimeout(()=>{
+      if(pinBuffer===MANAGER_PIN){
+        reviewUnlocked=true;
+        document.getElementById('pin-overlay').style.display='none';
+        switchTab('review');
+      } else {
+        document.getElementById('pin-error').style.display='block';
+        pinBuffer='';
+        updatePinDots();
+      }
+    },200);
+  }
+}
+
+function updatePinDots(){
+  document.querySelectorAll('.pin-dot').forEach((d,i)=>{ d.classList.toggle('filled', i<pinBuffer.length); });
+}
+
+function lockReview(){
+  reviewUnlocked=false;
+  switchTab('stock');
+  toast('Manager view locked');
+}
+
+function renderReview(){
+  if(!document.getElementById('panel-review')) return;
+
+  const today = new Date().toLocaleDateString('en-IN',{weekday:'long',day:'2-digit',month:'short',year:'numeric'});
+  const el = document.getElementById('review-date');
+  if(el) el.textContent = today;
+
+  // Metrics
+  let out=0,low=0,totalMats=stock.length;
+  stock.forEach(m=>{ if(m.qty===0)out++; else if(m.qty<m.min)low++; });
+  const pendingPO = procureOrders.filter(p=>p.status==='Pending').length;
+  const activeWO = workOrders.length;
+  const metricsEl = document.getElementById('review-metrics');
+  if(metricsEl) metricsEl.innerHTML=`
+    <div class="review-metric"><div class="review-metric-val mv-ok">${totalMats}</div><div class="review-metric-label">Total materials</div></div>
+    <div class="review-metric"><div class="review-metric-val mv-warn">${low}</div><div class="review-metric-label">Low stock</div></div>
+    <div class="review-metric"><div class="review-metric-val mv-danger">${out}</div><div class="review-metric-label">Out of stock</div></div>
+    <div class="review-metric"><div class="review-metric-val mv-info">${pendingPO}</div><div class="review-metric-label">Pending orders</div></div>
+    <div class="review-metric"><div class="review-metric-val" style="color:var(--accent2)">${activeWO}</div><div class="review-metric-label">Work orders</div></div>
+    <div class="review-metric"><div class="review-metric-val" style="color:var(--text)">${logs.length}</div><div class="review-metric-label">Log entries</div></div>
+  `;
+
+  // Alerts
+  let alertsHtml='';
+  stock.forEach(m=>{
+    if(m.qty===0) alertsHtml+=`<div class="alert alert-danger"><div class="alert-title" style="color:var(--danger)">${m.name} — OUT OF STOCK</div><div class="alert-sub">Min required: ${m.min} ${m.unit}. Raise procurement.</div></div>`;
+    else if(m.qty<m.min) alertsHtml+=`<div class="alert alert-warn"><div class="alert-title" style="color:var(--warn)">${m.name} — Low stock</div><div class="alert-sub">Current: ${m.qty} ${m.unit} | Minimum: ${m.min} ${m.unit}</div></div>`;
+  });
+  workOrders.forEach(w=>{
+    const m=stock.find(s=>s.id===w.mat);
+    if(m&&w.qty>m.qty) alertsHtml+=`<div class="alert alert-danger"><div class="alert-title" style="color:var(--danger)">${w.id}: Material shortfall</div><div class="alert-sub">${m.name}: need ${w.qty}, have ${m.qty} ${m.unit}</div></div>`;
+  });
+  const alertsEl = document.getElementById('review-alerts');
+  if(alertsEl) alertsEl.innerHTML = alertsHtml || '<div style="color:var(--accent);font-size:13px;padding:8px 0">No critical alerts — all good.</div>';
+
+  // Today's log (last 20 entries)
+  let logHtml='';
+  [...logs].reverse().slice(0,20).forEach(l=>{
+    logHtml+=`<div class="log-item"><div class="log-time">${l.time}</div><div class="log-text">${l.text}</div></div>`;
+  });
+  const logEl = document.getElementById('review-log');
+  if(logEl) logEl.innerHTML = logHtml || '<div class="empty-state">No activity recorded.</div>';
+
+  // Full stock table
+  let stockHtml='';
+  stock.forEach(m=>{
+    const col = m.qty===0?'var(--danger)':m.qty<m.min?'var(--warn)':'var(--accent)';
+    const badge = m.qty===0?'<span class="badge badge-out">OUT</span>':m.qty<m.min?'<span class="badge badge-low">LOW</span>':'<span class="badge badge-ok">OK</span>';
+    stockHtml+=`<tr>
+      <td style="padding:8px 10px;border-bottom:0.5px solid var(--border);font-size:12px">${m.name}<div style="font-size:10px;color:var(--text3);font-family:'DM Mono',monospace">${m.id}</div></td>
+      <td style="padding:8px 10px;border-bottom:0.5px solid var(--border);text-align:right;font-size:13px;font-weight:600;font-family:'DM Mono',monospace;color:${col}">${m.qty}<span style="font-size:10px;color:var(--text3);font-weight:400"> ${m.unit}</span></td>
+      <td style="padding:8px 10px;border-bottom:0.5px solid var(--border);text-align:right;font-size:12px;color:var(--text2)">${m.min}<span style="font-size:10px"> ${m.unit}</span></td>
+      <td style="padding:8px 10px;border-bottom:0.5px solid var(--border);text-align:center">${badge}</td>
+    </tr>`;
+  });
+  const stockTbody = document.getElementById('review-stock-tbody');
+  if(stockTbody) stockTbody.innerHTML = stockHtml;
+
+  // Procurement
+  let poHtml='';
+  procureOrders.forEach(p=>{
+    const m=stock.find(s=>s.id===p.mat);
+    poHtml+=`<div class="po-card">
+      <div class="po-id">${p.id}</div>
+      <div class="po-mat">${m?m.name:p.mat}</div>
+      <div class="po-detail">${p.qty} ${m?m.unit:''} · ${p.supplier}</div>
+      <div class="po-footer">
+        <div><span class="badge ${p.status==='Received'?'badge-done':'badge-pending'}">${p.status}</span><div style="font-size:10px;color:var(--text3);margin-top:4px">Expected: ${p.date}</div></div>
+      </div>
+    </div>`;
+  });
+  const procEl = document.getElementById('review-procure');
+  if(procEl) procEl.innerHTML = poHtml || '<div class="empty-state">No procurement orders.</div>';
+
+  // Work orders
+  let woHtml='';
+  workOrders.forEach(w=>{
+    const m=stock.find(s=>s.id===w.mat);
+    const short=m?Math.max(0,w.qty-m.qty):0;
+    woHtml+=`<div class="wo-card">
+      <div class="wo-id">${w.id}</div>
+      <div class="wo-desc">${w.desc}</div>
+      <div class="wo-mat" style="margin-top:4px">Needs ${w.qty} ${m?m.unit:''} of ${m?m.name:w.mat}</div>
+      <div style="margin-top:8px;font-size:12px">${short>0?`<span style="color:var(--danger);font-weight:600">Short by ${short} ${m?m.unit:''}</span>`:`<span style="color:var(--accent)">Material sufficient ✓</span>`}</div>
+      <div class="wo-footer" style="margin-top:8px"><span class="badge badge-pending">${w.status}</span></div>
+    </div>`;
+  });
+  const woEl = document.getElementById('review-work');
+  if(woEl) woEl.innerHTML = woHtml || '<div class="empty-state">No active work orders.</div>';
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+document.getElementById('date-chip').textContent = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+renderAll();
+</script>
+
+<!-- PIN OVERLAY -->
+<div id="pin-overlay" style="position:fixed;inset:0;background:var(--bg);z-index:500;display:none;flex-direction:column;align-items:center;justify-content:center;padding:32px">
+  <div style="font-size:32px;margin-bottom:8px">👔</div>
+  <div style="font-size:18px;font-weight:600;margin-bottom:4px">Manager access</div>
+  <div style="font-size:13px;color:var(--text2);margin-bottom:28px">Enter your PIN to continue</div>
+  <div id="pin-dots" style="display:flex;gap:12px;margin-bottom:28px">
+    <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,72px);gap:10px">
+    <button class="pin-key" onclick="pinKey('1')">1</button>
+    <button class="pin-key" onclick="pinKey('2')">2</button>
+    <button class="pin-key" onclick="pinKey('3')">3</button>
+    <button class="pin-key" onclick="pinKey('4')">4</button>
+    <button class="pin-key" onclick="pinKey('5')">5</button>
+    <button class="pin-key" onclick="pinKey('6')">6</button>
+    <button class="pin-key" onclick="pinKey('7')">7</button>
+    <button class="pin-key" onclick="pinKey('8')">8</button>
+    <button class="pin-key" onclick="pinKey('9')">9</button>
+    <button class="pin-key" onclick="pinKey('back')" style="font-size:18px">⌫</button>
+    <button class="pin-key" onclick="pinKey('0')">0</button>
+    <button class="pin-key" onclick="pinKey('cancel')" style="font-size:11px;color:var(--text2)">Cancel</button>
+  </div>
+  <div id="pin-error" style="color:var(--danger);font-size:12px;margin-top:16px;display:none">Wrong PIN. Try again.</div>
+  <div style="margin-top:28px;font-size:11px;color:var(--text3)">Default PIN: 1234 &nbsp;·&nbsp; Change in Settings</div>
+</div>
+
+</body>
+</html>
